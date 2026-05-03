@@ -40,3 +40,12 @@ Remaining deferred items from adversarial review of the fix:
 
 - **Delete confirmation** — `SavingsPage` delete fires immediately on click with no undo path. A misclick permanently removes a contribution. Low priority for a small trusted-admin group but worth a confirm dialog or soft-delete eventually.
 - **get_user_role extra DB call** — `GET /api/savings/contributions` always calls `get_user_role(user_id)` (one extra Supabase round-trip). Acceptable for small group now; cache in JWT claims or a request-scoped cache if it becomes a bottleneck.
+
+---
+
+## Deferred: Auth register tab polish (from review of spec-auth-register-tab, 2026-05-03)
+
+- **Duplicate email silent success (email confirmation ON)** — Supabase's `signUp` does not return an error for already-registered emails when email confirmation is enabled; it silently returns `data.session = null`, causing the confirmEmail screen to appear as if a new account was created. Pre-existing behavior (old `RegisterPage` had the same issue). Workaround: check `data.user?.identities?.length === 0` and surface "Este email ya está registrado." if so.
+- **`navigate("/")` after auto-confirm signUp may race with async role fetch** — When `data.session` is truthy (email confirmation disabled), `navigate("/")` fires immediately. `AuthGuard` may see the initial `role === "savings"` default before `fetchRole` resolves, briefly redirecting savings users to `/savings` then back. Pre-existing architectural race; spec accepts that AuthGuard handles this.
+- **Register form (RHF) state not reset after confirmEmail dismiss** — After a user registers, sees the "Revisá tu email" screen, and clicks "Ir al inicio de sesión", the register form still holds the previously entered email/password. Minor UX gap; use `reset()` from `useForm` in the confirmEmail dismiss handler if polish is needed.
+- **No accessible error announcements on register form** — `<p>` inline validation errors lack `role="alert"` or `aria-live="assertive"`, so screen readers don't announce them after submission. Pre-existing pattern in the app.
