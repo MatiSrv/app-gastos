@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.routes import categories, accounts, transactions, transfers, dashboard, users, savings
+from app.routes import categories, accounts, transactions, transfers, dashboard, users, savings, telegram
 
 app = FastAPI(title="Expense Tracker API", version="1.0.0")
 
@@ -24,6 +24,7 @@ app.include_router(transfers.router)
 app.include_router(dashboard.router)
 app.include_router(users.router, prefix="/api/users")
 app.include_router(savings.router)
+app.include_router(telegram.router)
 
 # healtgh check endpoint
 @app.get("/health")

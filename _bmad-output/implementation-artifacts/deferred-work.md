@@ -49,3 +49,31 @@ Remaining deferred items from adversarial review of the fix:
 - **`navigate("/")` after auto-confirm signUp may race with async role fetch** — When `data.session` is truthy (email confirmation disabled), `navigate("/")` fires immediately. `AuthGuard` may see the initial `role === "savings"` default before `fetchRole` resolves, briefly redirecting savings users to `/savings` then back. Pre-existing architectural race; spec accepts that AuthGuard handles this.
 - **Register form (RHF) state not reset after confirmEmail dismiss** — After a user registers, sees the "Revisá tu email" screen, and clicks "Ir al inicio de sesión", the register form still holds the previously entered email/password. Minor UX gap; use `reset()` from `useForm` in the confirmEmail dismiss handler if polish is needed.
 - **No accessible error announcements on register form** — `<p>` inline validation errors lack `role="alert"` or `aria-live="assertive"`, so screen readers don't announce them after submission. Pre-existing pattern in the app.
+
+---
+
+## Deferred: Telegram settings UI (from split of spec-telegram-transaction-ingest, 2026-09-01)
+
+**Deferred from:** Quick Dev session — telegram-transaction-ingest split. Main goal (the bot pipeline) shipped first.
+
+**Prerequisite:** spec-telegram-transaction-ingest completed and merged.
+
+Frontend + settings-API layer to manage the Telegram link without SQL/curl:
+
+- **`GET`/`PUT /api/telegram/settings`** backend endpoints (authed) — return `{ linked, chat_id, default_account_id }` and update `telegram_links.default_account_id`.
+- **`frontend/src/lib/types.ts`** — `TelegramSettings` type.
+- **`frontend/src/lib/api.ts`** — `telegramApi = { getSettings, updateSettings, createLinkCode }`.
+- **`frontend/src/hooks/useTelegram.ts`** — `useTelegramSettings` (key `["telegram-settings"]`), `useUpdateTelegramSettings`, `useCreateLinkCode`; invalidate `["telegram-settings"]` after update.
+- **`frontend/src/pages/SettingsPage.tsx`** — link status, "Generar código" button showing `/start <código>` + bot link, `<Select>` for default account (from `useAccounts`).
+- **`frontend/src/App.tsx`** — `<Route path="settings" element={<SettingsPage />} />` in the authenticated block.
+- **`frontend/src/components/layout/Sidebar.tsx`** — `{ to: "/settings", icon: Settings, label: "Ajustes" }` in `gastosNavItems`.
+
+Until then: link once via `POST /api/telegram/link-code` (Swagger/curl) then `/start <código>` to the bot; set `telegram_links.default_account_id` via SQL if the default (first active account) isn't wanted.
+
+---
+
+## Deferred: Telegram ingest polish (from review of spec-telegram-transaction-ingest, 2026-09-01)
+
+- **No sweeper for abandoned `telegram_pending` rows** — expired pendings are only removed when the user later taps a button on them. A user who sends a message and never confirms leaves the row forever. No correctness impact (`_expired` still rejects them on interaction); just DB cruft. Add a scheduled `DELETE FROM telegram_pending WHERE created_at < now() - interval '1 hour'` (Supabase cron) if it grows.
+- **Repo tracks `backend/app/__pycache__/*.pyc`** — pre-existing; compiled bytecode is committed and shows up in every diff. Add `backend/**/__pycache__/` and `*.pyc` to `.gitignore` and `git rm --cached` them.
+- **`resolve_account` only matches account names exactly (case-insensitive)** — "galicia" won't match "Banco Galicia"; it silently falls back to the default/first account. The confirmation screen shows the resolved account so the user can reject, but fuzzy/substring matching or an account re-ask keyboard (like the category one) would reduce friction.
